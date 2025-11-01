@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NUML AI Learning - BS International Relations</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <style>
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .animate-bounce { animation: bounce 1s infinite; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // ⚙️ CONFIGURATION - APNI KEYS YAHAN DALO
+        const CONFIG = {
+            firebase: {
+                apiKey: "YOUR_FIREBASE_API_KEY",
+                authDomain: "YOUR_PROJECT.firebaseapp.com",
+                projectId: "YOUR_PROJECT_ID",
+                storageBucket: "YOUR_PROJECT.appspot.com",
+                messagingSenderId: "YOUR_SENDER_ID",
+                appId: "YOUR_APP_ID"
+            },
+            geminiApiKey: "YOUR_GEMINI_API_KEY",
+            emailjs: {
+                serviceId: "YOUR_SERVICE_ID",
+                templateId: "YOUR_TEMPLATE_ID",
+                publicKey: "YOUR_PUBLIC_KEY"
+            },
+            admin: {
+                email: "numl-s24-21113@numls.edu.pk",
+                password: "224202"
+            },
+            payment: {
+                easyPaisaNumber: "03341686770",
+                amount: 1500,
+                months: 3,
+                notificationEmail: "greyj4190@gmail.com"
+            }
+        };
+
+        // Initialize Firebase
+        let db = null;
+        try {
+            if (!firebase.apps.length && CONFIG.firebase.apiKey !== "YOUR_FIREBASE_API_KEY") {
+                firebase.initializeApp(CONFIG.firebase);
+                db = firebase.firestore();
+            }
+        } catch (error) {
+            console.error("Firebase error:", error);
+        }
+
+        // Initialize EmailJS
+        if (CONFIG.emailjs.publicKey !== "YOUR_PUBLIC_KEY") {
+            emailjs.init(CONFIG.emailjs.publicKey);
+        }
+
+        const App = () => {
+            const [appState, setAppState] = useState('landing');
+            const [currentView, setCurrentView] = useState('semesters');
+            const [selectedSemester, setSelectedSemester] = useState(null);
+            const [selectedCourse, setSelectedCourse] = useState(null);
+            const [messages, setMessages] = useState([]);
+            const [inputMessage, setInputMessage] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const [uploadedFile, setUploadedFile] = useState(null);
+            const [uploadedFilePreview, setUploadedFilePreview] = useState(null);
+            
+            const [userEmail, setUserEmail] = useState('');
+            const [userPassword, setUserPassword] = useState('');
+            const [userName, setUserName] = useState('');
+            const [userPhone, setUserPhone] = useState('');
+            const [paymentScreenshot, setPaymentScreenshot] = useState(null);
+            const [transactionId, setTransactionId] = useState('');
+            
+            const [loginEmail, setLoginEmail] = useState('');
+            const [loginPassword, setLoginPassword] = useState('');
+            const [loginError, setLoginError] = useState('');
+            
+            const [students, setStudents] = useState([]);
+            const [currentStudent, setCurrentStudent] = useState(null);
+
+            useEffect(() => {
+                if (db) {
+                    const unsubscribe = db.collection('students').onSnapshot((snapshot) => {
+                        const studentsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        setStudents(studentsData);
+                    });
+                    return () => unsubscribe();
+                }
+            }, []);
+
+            const semesters = [
+                {
+                    id: 1, name: 'Semester 1 🧭',
+                    courses: [
+                        { id: 1, name: 'Understanding of Holy Quran', instructor: 'Sheikh Ahmed Hassan', color: 'bg-emerald-500' },
+                        { id: 2, name: 'Functional English', instructor: 'Prof. Sarah Mitchell', color: 'bg-blue-500' },
+                        { id: 3, name: 'Introduction to Political Geography', instructor: 'Dr. Michael Chen', color: 'bg-purple-500' },
+                        { id: 4, name: 'Quantitative Reasoning I', instructor: 'Dr. Fatima Abbas', color: 'bg-cyan-500' },
+                        { id: 5, name: 'Civic and Community Engagement', instructor: 'Prof. Hassan Ali', color: 'bg-orange-500' },
+                        { id: 6, name: 'Pakistan Studies', instructor: 'Dr. Ayesha Khan', color: 'bg-red-500' },
+                        { id: 7, name: 'Introduction to International Relations', instructor: 'Dr. James Wilson', color: 'bg-indigo-500' }
+                    ]
+                },
+                {
+                    id: 2, name: 'Semester 2 📘',
+                    courses: [
+                        { id: 8, name: 'Introduction to Psychology', instructor: 'Dr. Emma Roberts', color: 'bg-pink-500' },
+                        { id: 9, name: 'Islamic Studies / Ethics', instructor: 'Sheikh Omar Abdullah', color: 'bg-emerald-500' },
+                        { id: 10, name: 'Quantitative Reasoning II', instructor: 'Dr. Fatima Abbas', color: 'bg-cyan-500' },
+                        { id: 11, name: 'Expository Writing', instructor: 'Prof. Rachel Green', color: 'bg-blue-500' },
+                        { id: 12, name: 'Ideology and Constitution of Pakistan', instructor: 'Dr. Muhammad Raza', color: 'bg-red-500' },
+                        { id: 13, name: 'Introduction to Political Science', instructor: 'Prof. David Martinez', color: 'bg-purple-500' }
+                    ]
+                },
+                {
+                    id: 3, name: 'Semester 3 🌍',
+                    courses: [
+                        { id: 14, name: 'Applications of ICT', instructor: 'Dr. Alex Kim', color: 'bg-blue-600' },
+                        { id: 15, name: 'Introduction to Everyday Science', instructor: 'Prof. Nina Patel', color: 'bg-teal-500' },
+                        { id: 16, name: 'Introduction to Art, Literature and Culture', instructor: 'Dr. Sophia Anderson', color: 'bg-pink-500' },
+                        { id: 17, name: 'IR Since 1648 to 1945', instructor: 'Prof. William Chen', color: 'bg-amber-500' },
+                        { id: 18, name: 'Entrepreneurship in Social Sciences', instructor: 'Dr. Diana Foster', color: 'bg-orange-500' },
+                        { id: 19, name: 'Introduction to Economics', instructor: 'Dr. Robert Zhang', color: 'bg-green-500' }
+                    ]
+                },
+                {
+                    id: 4, name: 'Semester 4 🕊️',
+                    courses: [
+                        { id: 20, name: 'Foreign Policy Analysis', instructor: 'Dr. Victoria Lee', color: 'bg-indigo-500' },
+                        { id: 21, name: 'Introduction to Mass Communication', instructor: 'Prof. Marcus Johnson', color: 'bg-blue-500' },
+                        { id: 22, name: 'French Language', instructor: 'Mme. Sophie Laurent', color: 'bg-purple-500' },
+                        { id: 23, name: 'Introduction to Security Studies', instructor: 'Dr. Nathan Scott', color: 'bg-red-600' },
+                        { id: 24, name: 'Theories of International Relations', instructor: 'Prof. Jennifer Taylor', color: 'bg-slate-500' },
+                        { id: 25, name: 'Diplomacy', instructor: 'Ambassador Layla Ahmed', color: 'bg-teal-500' }
+                    ]
+                },
+                {
+                    id: 5, name: 'Semester 5 ⚖️',
+                    courses: [
+                        { id: 26, name: 'Foreign Policy of Pakistan', instructor: 'Dr. Ahmed Ali', color: 'bg-green-600' },
+                        { id: 27, name: 'International Politics of Asia-Pacific', instructor: 'Prof. Mei Wong', color: 'bg-blue-500' },
+                        { id: 28, name: 'International Politics of South Asia', instructor: 'Dr. Priya Sharma', color: 'bg-orange-500' },
+                        { id: 29, name: 'Contemporary Issues in IR', instructor: 'Prof. Christopher Lee', color: 'bg-purple-500' },
+                        { id: 30, name: 'IR Since 1945', instructor: 'Dr. Thomas Anderson', color: 'bg-amber-500' },
+                        { id: 31, name: 'Defense & Strategic Studies', instructor: 'Gen. Hassan Ibrahim', color: 'bg-red-500' }
+                    ]
+                },
+                {
+                    id: 6, name: 'Semester 6 🏛️',
+                    courses: [
+                        { id: 32, name: 'Public International Law', instructor: 'Dr. Isabella Cruz', color: 'bg-blue-600' },
+                        { id: 33, name: 'Research Methodology', instructor: 'Prof. Andrew Liu', color: 'bg-purple-500' },
+                        { id: 34, name: 'Diplomacy', instructor: 'Ambassador Layla Ahmed', color: 'bg-teal-500' },
+                        { id: 35, name: 'Defense & Strategic Studies', instructor: 'Gen. Hassan Ibrahim', color: 'bg-red-500' },
+                        { id: 36, name: 'Politics of Middle East', instructor: 'Dr. Amira Malik', color: 'bg-amber-600' }
+                    ]
+                },
+                {
+                    id: 7, name: 'Semester 7 🌐',
+                    courses: [
+                        { id: 37, name: 'Politics of Sea', instructor: 'Admiral Victor Huang', color: 'bg-cyan-500' },
+                        { id: 38, name: 'Politics of International Development', instructor: 'Dr. Diana Foster', color: 'bg-green-500' },
+                        { id: 39, name: 'International Politics of Major Powers', instructor: 'Prof. James Wilson', color: 'bg-indigo-500' },
+                        { id: 40, name: 'International Politics of Environment', instructor: 'Dr. Emily Davis', color: 'bg-emerald-500' },
+                        { id: 41, name: 'International Politics of South Asia', instructor: 'Dr. Priya Sharma', color: 'bg-orange-500' }
+                    ]
+                },
+                {
+                    id: 8, name: 'Semester 8 💼',
+                    courses: [
+                        { id: 42, name: 'International Political Economy', instructor: 'Dr. Robert Zhang', color: 'bg-blue-500' },
+                        { id: 43, name: 'Political Economy of EU-Pakistan Relations', instructor: 'Prof. Sophie Laurent', color: 'bg-purple-500' },
+                        { id: 44, name: 'New Technologies and IR', instructor: 'Dr. Alex Kim', color: 'bg-slate-500' },
+                        { id: 45, name: 'Contemporary Issues in IR', instructor: 'Prof. Christopher Lee', color: 'bg-orange-500' },
+                        { id: 46, name: 'Conflict Management and Resolution', instructor: 'Dr. Maya Johnson', color: 'bg-teal-500' }
+                    ]
+                },
+                {
+                    id: 9, name: 'Bridging Semester 🧩',
+                    courses: [
+                        { id: 47, name: 'Understanding of Holy Quran', instructor: 'Sheikh Ahmed Hassan', color: 'bg-emerald-500' },
+                        { id: 48, name: 'Expository Writing', instructor: 'Prof. Rachel Green', color: 'bg-blue-500' },
+                        { id: 49, name: 'Introduction to Political Geography', instructor: 'Dr. Michael Chen', color: 'bg-purple-500' },
+                        { id: 50, name: 'Quantitative Reasoning I', instructor: 'Dr. Fatima Abbas', color: 'bg-cyan-500' },
+                        { id: 51, name: 'Applications of ICT', instructor: 'Dr. Alex Kim', color: 'bg-blue-600' },
+                        { id: 52, name: 'Theories of International Relations', instructor: 'Prof. Jennifer Taylor', color: 'bg-slate-500' },
+                        { id: 53, name: 'Introduction to International Relations', instructor: 'Dr. James Wilson', color: 'bg-indigo-500' }
+                    ]
+                }
+            ];
+
+            const handleLogin = async () => {
+                if (loginEmail === CONFIG.admin.email && loginPassword === CONFIG.admin.password) {
+                    setAppState('admin');
+                    setLoginError('');
+                    return;
+                }
+                
+                const student = students.find(s => s.email === loginEmail && s.password === loginPassword);
+                
+                if (!student) {
+                    setLoginError('Invalid email or password');
+                    return;
+                }
+                
+                if (student.status === 'pending') {
+                    setLoginError('Account pending approval. Check back later.');
+                    return;
+                }
+                
+                if (student.status === 'rejected') {
+                    setLoginError('Account rejected. Contact admin.');
+                    return;
+                }
+                
+                setCurrentStudent(student);
+                setAppState('app');
+                setLoginError('');
+            };
+
+            const handleRegister = async () => {
+                if (!userName || !userEmail || !userPassword || !userPhone || !transactionId || !paymentScreenshot) {
+                    alert('❌ Please fill all fields and upload screenshot');
+                    return;
+                }
+                
+                try {
+                    const newStudent = {
+                        name: userName,
+                        email: userEmail,
+                        password: userPassword,
+                        phone: userPhone,
+                        transactionId: transactionId,
+                        status: 'pending',
+                        subscriptionEnd: null,
+                        paymentScreenshot: paymentScreenshot.substring(0, 1000),
+                        createdAt: new Date().toISOString()
+                    };
+                    
+                    if (db) {
+                        const docRef = await db.collection('students').add(newStudent);
+                        newStudent.id = docRef.id;
+                    }
+                    
+                    setCurrentStudent(newStudent);
+                    
+                    if (CONFIG.emailjs.serviceId !== "YOUR_SERVICE_ID") {
+                        try {
+                            await emailjs.send(
+                                CONFIG.emailjs.serviceId,
+                                CONFIG.emailjs.templateId,
+                                {
+                                    student_name: userName,
+                                    student_email: userEmail,
+                                    student_phone: userPhone,
+                                    transaction_id: transactionId,
+                                    to_email: CONFIG.payment.notificationEmail
+                                }
+                            );
+                        } catch (e) { console.error('Email error:', e); }
+                    }
+                    
+                    alert(`✅ Registration submitted!\n\nEmail sent to ${CONFIG.payment.notificationEmail}\n\nYou'll get access once approved.`);
+                    setAppState('pending');
+                    
+                } catch (error) {
+                    console.error('Registration error:', error);
+                    alert('❌ Registration failed. Please try again.');
+                }
+            };
+
+            const handleApprove = async (studentId) => {
+                if (!db) return;
+                try {
+                    const subscriptionEnd = new Date();
+                    subscriptionEnd.setMonth(subscriptionEnd.getMonth() + CONFIG.payment.months);
+                    await db.collection('students').doc(studentId).update({
+                        status: 'approved',
+                        subscriptionEnd: subscriptionEnd.toISOString().split('T')[0]
+                    });
+                    alert('✅ Student approved successfully!');
+                } catch (error) {
+                    alert('❌ Error approving student');
+                }
+            };
+
+            const handleReject = async (studentId) => {
+                if (!db) return;
+                try {
+                    await db.collection('students').doc(studentId).update({ status: 'rejected' });
+                    alert('✅ Student rejected');
+                } catch (error) {
+                    alert('❌ Error rejecting student');
+                }
+            };
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => setPaymentScreenshot(reader.result);
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleFileUploadInChat = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+                    alert('❌ Please upload images or PDF only');
+                    return;
+                }
+                try {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const base64 = reader.result.split(",")[1];
+                        setUploadedFile({ type: file.type, data: base64, name: file.name });
+                        setUploadedFilePreview(URL.createObjectURL(file));
+                    };
+                    reader.readAsDataURL(file);
+                } catch (error) {
+                    alert('❌ Failed to upload file');
+                }
+            };
+
+            const removeUploadedFile = () => {
+                setUploadedFile(null);
+                setUploadedFilePreview(null);
+            };
+
+            const handleSemesterClick = (semester) => {
+                setSelectedSemester(semester);
+                setCurrentView('courses');
+            };
+
+            const handleCourseClick = (course) => {
+                setSelectedCourse(course);
+                setCurrentView('chat');
+                setMessages([{
+                    role: 'assistant',
+                    content: `Hello ${currentStudent.name}! I'm ${course.instructor}, your AI instructor for ${course.name}. Ask me anything or upload images/PDFs for help. How can I assist you today?`
+                }]);
+                setUploadedFile(null);
+                setUploadedFilePreview(null);
+            };
+
+            const handleBack = () => {
+                if (currentView === 'chat') {
+                    setCurrentView('courses');
+                    setSelectedCourse(null);
+                    setMessages([]);
+                } else if (currentView === 'courses') {
+                    setCurrentView('semesters');
+                    setSelectedSemester(null);
+                }
+            };
+
+            const handleSendMessage = async () => {
+                if ((!inputMessage.trim() && !uploadedFile) || isLoading) return;
+                if (CONFIG.geminiApiKey === "YOUR_GEMINI_API_KEY") {
+                    alert('❌ Please configure Gemini API key');
+                    return;
+                }
+
+                const userMessage = inputMessage.trim() || "Please analyze this";
+                setInputMessage('');
+                
+                const newMessages = [...messages, { 
+                    role: 'user', 
+                    content: userMessage,
+                    hasFile: !!uploadedFile,
+                    fileName: uploadedFile?.name
+                }];
+                setMessages(newMessages);
+                setIsLoading(true);
+
+                const fileToSend = uploadedFile;
+                setUploadedFile(null);
+                setUploadedFilePreview(null);
+
+                try {
+                    const contents = newMessages.slice(1).map(msg => ({
+                        role: msg.role === 'user' ? 'user' : 'model',
+                        parts: [{ text: msg.content }]
+                    }));
+
+                    let apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${CONFIG.geminiApiKey}`;
+                    
+                    if (fileToSend && fileToSend.type.startsWith('image/')) {
+                        apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro-vision:generateContent?key=${CONFIG.geminiApiKey}`;
+                    }
+
+                    const requestBody = {
+                        contents: fileToSend && fileToSend.type.startsWith('image/') ? [{
+                            parts: [
+                                { text: userMessage },
+                                { inline_data: { mime_type: fileToSend.type, data: fileToSend.data } }
+                            ]
+                        }] : contents,
+                        generationConfig: {
+                            temperature: 0.7,
+                            maxOutputTokens: 2048,
+                        },
+                        systemInstruction: {
+                            parts: [{
+                                text: `You are ${selectedCourse.instructor}, teaching ${selectedCourse.name} at NUML University (BS IR). Help students clearly with explanations, examples, and encouragement.`
+                            }]
+                        }
+                    };
+
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(requestBody)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API error: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    const assistantMessage = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Sorry, could not generate response.';
+
+                    setMessages([...newMessages, { role: 'assistant', content: assistantMessage }]);
+                } catch (error) {
+                    console.error('AI Error:', error);
+                    setMessages([...newMessages, { 
+                        role: 'assistant', 
+                        content: '❌ Sorry, I encountered an error. Please check your API configuration or try again.' 
+                    }]);
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                }
+            };
+
+            const handleLogout = () => {
+                setCurrentStudent(null);
+                setAppState('landing');
+                setCurrentView('semesters');
+                setLoginEmail('');
+                setLoginPassword('');
+            };
+
+            // Check if setup is complete
+            const isSetupComplete = CONFIG.firebase.apiKey !== "YOUR_FIREBASE_API_KEY" && CONFIG.geminiApiKey !== "YOUR_GEMINI_API_KEY";
+
+            if (!isSetupComplete && appState !== 'landing' && appState !== 'payment' && appState !== 'register') {
+                return (
+                    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+                        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center">
+                            <div className="text-6xl mb-4">⚙️</div>
+                            <h2 className="text-2xl font-bold mb-4">Setup Required</h2>
+                            <p className="text-gray-600 mb-4">Please configure API keys in the code:</p>
+                            <ul className="text-left text-sm text-gray-600 space-y-2 mb-6">
+                                <li>✓ Firebase Config</li>
+                                <li>✓ Gemini API Key</li>
+                                <li>✓ EmailJS Config</li>
+                            </ul>
+                            <p className="text-xs text-gray-500">Check Setup Guide for instructions</p>
+                            <button
+                                onClick={() => setAppState('landing')}
+                                className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
+                            >
+                                Back to Home
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            // LANDING PAGE
+            if (appState === 'landing') {
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-blue-600 via-purple-600 to-pink-500 flex items-center justify-center p-4">
+                        <div className="max-w-4xl w-full bg-white rounded-2xl shadow-2xl p-8 md:p-12">
+                            <div className="text-center mb-8">
+                                <div className="text-6xl mb-4">🎓</div>
+                                <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-3">NUML AI Learning</h1>
+                                <p className="text-xl text-gray-600 mb-2">BS International Relations</p>
+                                <p className="text-gray-500 mb-6">53 AI Professors • 9 Semesters • Unlimited Learning</p>
+                                <div className="inline-block bg-green-100 px-6 py-3 rounded-full">
+                                    <p className="text-3xl font-bold text-green-700">Rs. {CONFIG.payment.amount}</p>
+                                    <p className="text-sm text-green-600">{CONFIG.payment.months} Months Subscription</p>
+                                </div>
+                            </div>
+                            
+                            <div className="grid md:grid-cols-3 gap-4 mb-8">
+                                <div className="text-center p-4 bg-blue-50 rounded-xl">
+                                    <div className="text-3xl mb-2">✨</div>
+                                    <h3 className="font-bold mb-1">AI Instructors</h3>
+                                    <p className="text-sm text-gray-600">Expert help 24/7</p>
+                                </div>
+                                <div className="text-center p-4 bg-purple-50 rounded-xl">
+                                    <div className="text-3xl mb-2">📚</div>
+                                    <h3 className="font-bold mb-1">All Courses</h3>
+                                    <p className="text-sm text-gray-600">Complete curriculum</p>
+                                </div>
+                                <div className="text-center p-4 bg-pink-50 rounded-xl">
+                                    <div className="text-3xl mb-2">🚀</div>
+                                    <h3 className="font-bold mb-1">Fast Learning</h3>
+                                    <p className="text-sm text-gray-600">Instant doubt solving</p>
+                                </div>
+                            </div>
+                            
+                            <div className="flex flex-col sm:flex-row gap-4">
+                                <button
+                                    onClick={() => setAppState('payment')}
+                                    className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:shadow-xl transition-all"
+                                >
+                                    Get Started - Pay Now
+                                </button>
+                                <button
+                                    onClick={() => setAppState('login')}
+                                    className="flex-1 bg-gray-100 text-gray-700 px-8 py-4 rounded-xl font-bold text-lg hover:bg-gray-200 transition-all"
+                                >
+                                    Already Member? Login
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // PAYMENT PAGE
+            if (appState === 'payment') {
+                return (
+                    <div className="min-h-screen bg-gray-50 p-4">
+                        <div className="max-w-2xl mx-auto">
+                            <button onClick={() => setAppState('landing')} className="mb-6 flex items-center gap-2 text-gray-600 hover:text-gray-900">
+                                ← Back
+                            </button>
+
+                            <div className="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+                                <div className="text-center mb-8">
+                                    <div className="text-5xl mb-4">💳</div>
+                                    <h2 className="text-3xl font-bold mb-2">Complete Your Payment</h2>
+                                    <p className="text-gray-600 mb-3">{CONFIG.payment.months} Months Subscription</p>
+                                    <p className="text-4xl font-bold text-green-600">Rs. {CONFIG.payment.amount}</p>
+                                </div>
+
+                                <div className="bg-green-50 border-2 border-green-200 rounded-xl p-6 mb-6">
+                                    <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+                                        <span className="bg-green-600 text-white px-2 py-1 rounded-full text-sm">Step 1</span>
+                                        Send Payment via EasyPaisa
+                                    </h3>
+                                    <div className="bg-white rounded-lg p-4">
+                                        <p className="text-sm text-gray-600 mb-2">EasyPaisa Account Number:</p>
+                                        <p className="text-3xl font-bold text-gray-900 mb-2">{CONFIG.payment.easyPaisaNumber}</p>
+                                        <p className="text-lg font-bold text-green-600">Send exactly Rs. {CONFIG.payment.amount}</p>
+                                        <p className="text-xs text-gray-500 mt-1">({CONFIG.payment.months} Months Access)</p>
+                                    </div>
+                                </div>
+
+                                <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-6 mb-6">
+                                    <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+                                        <span className="bg-blue-600 text-white px-2 py-1 rounded-full text-sm">Step 2</span>
+                                        Submit Payment Proof
+                                    </h3>
+                                    
+                                    <div className="space-y-3">
+                                        <div className="bg-white rounded-lg p-4 border-l-4 border-blue-600">
+                                            <p className="font-bold text-sm mb-1">1. Upload Screenshot on Registration</p>
+                                            <p className="text-xs text-gray-600">Click button below and upload in form</p>
+                                        </div>
+                                        
+                                        <div className="bg-white rounded-lg p-4 border-l-4 border-red-500">
+                                            <p className="font-bold text-sm mb-2">2. Email Screenshot (MANDATORY)</p>
+                                            <p className="text-xs text-gray-600 mb-2">Also send to:</p>
+                                            <div className="bg-red-50 rounded px-3 py-2">
+                                                <p className="text-base font-bold text-red-700">{CONFIG.payment.notificationEmail}</p>
+                                            </div>
+                                            <p className="text-xs text-gray-500 mt-2">Include your name & email in message</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bg-orange-50 border border-orange-200 rounded-lg p-4 mb-6">
+                                    <p className="text-sm text-orange-800 font-medium">
+                                        ⚠️ Both steps required for approval. Without email to {CONFIG.payment.notificationEmail}, registration may be delayed.
+                                    </p>
+                                </div>
+
+                                <button
+                                    onClick={() => setAppState('register')}
+                                    className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:shadow-xl transition-all"
+                                >
+                                    ✓ I've Made Payment - Register Now
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // REGISTRATION PAGE
+            if (appState === 'register') {
+                return (
+                    <div className="min-h-screen bg-gray-50 p-4">
+                        <div className="max-w-2xl mx-auto">
+                            <button onClick={() => setAppState('payment')} className="mb-6 flex items-center gap-2 text-gray-600 hover:text-gray-900">
+                                ← Back
+                            </button>
+
+                            <div className="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+                                <div className="text-center mb-8">
+                                    <div className="text-5xl mb-4">👤</div>
+                                    <h2 className="text-3xl font-bold mb-2">Complete Registration</h2>
+                                    <p className="text-gray-600">Fill in your details to create account</p>
+                                </div>
+
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Full Name *</label>
+                                        <input
+                                            type="text"
+                                            value={userName}
+                                            onChange={(e) => setUserName(e.target.value)}
+                                            placeholder="Enter your full name"
+                                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Email Address *</label>
+                                        <input
+                                            type="email"
+                                            value={userEmail}
+                                            onChange={(e) => setUserEmail(e.target.value)}
+                                            placeholder="your.email@example.com"
+                                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Password *</label>
+                                        <input
+                                            type="password"
+                                            value={userPassword}
+                                            onChange={(e) => setUserPassword(e.target.value)}
+                                            placeholder="Create a password"
+                                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Phone Number *</label>
+                                        <input
+                                            type="tel"
+                                            value={userPhone}
+                                            onChange={(e) => setUserPhone(e.target.value)}
+                                            placeholder="03XX-XXXXXXX"
+                                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Transaction ID *</label>
+                                        <input
+                                            type="text"
+                                            value={transactionId}
+                                            onChange={(e) => setTransactionId(e.target.value)}
+                                            placeholder="Enter EasyPaisa transaction ID"
+                                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Upload Payment Screenshot *</label>
+                                        <div className="border-2 border-dashed rounded-lg p-6 text-center hover:border-blue-500 transition-colors">
+                                            <div className="text-4xl mb-2">📤</div>
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                onChange={handleFileUpload}
+                                                className="hidden"
+                                                id="fileUpload"
+                                            />
+                                            <label htmlFor="fileUpload" className="cursor-pointer">
+                                                <span className="text-blue-600 font-medium hover:text-blue-700">Click to upload</span>
+                                                <span className="text-gray-600"> or drag and drop</span>
+                                            </label>
+                                            {paymentScreenshot && (
+                                                <p className="text-sm text-green-600 mt-2 font-medium">✓ Screenshot uploaded successfully</p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        onClick={handleRegister}
+                                        className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:shadow-xl transition-all"
+                                    >
+                                        Submit Registration
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // PENDING PAGE
+            if (appState === 'pending') {
+                return (
+                    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+                        <div className="max-w-xl w-full bg-white rounded-2xl shadow-xl p-8 text-center">
+                            <div className="text-6xl mb-6">⏳</div>
+                            <h2 className="text-3xl font-bold text-gray-900 mb-4">Registration Submitted!</h2>
+                            <p className="text-lg text-gray-600 mb-6">
+                                Thank you <strong>{currentStudent?.name}</strong>! Your registration has been submitted.
+                            </p>
+                            <div className="bg-yellow-50 border-2 border-yellow-200 rounded-xl p-6 mb-6">
+                                <p className="text-yellow-800 font-medium mb-2">⏳ Pending Admin Approval</p>
+                                <p className="text-sm text-gray-600 mb-3">
+                                    Email sent to {CONFIG.payment.notificationEmail}. Your payment is being reviewed.
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    You'll receive access once approved. Please check back later or try logging in.
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setAppState('login')}
+                                className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all"
+                            >
+                                Go to Login
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            // LOGIN PAGE
+            if (appState === 'login') {
+                return (
+                    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+                        <div className="max-w-md w-full">
+                            <button onClick={() => setAppState('landing')} className="mb-6 flex items-center gap-2 text-gray-600 hover:text-gray-900">
+                                ← Back to Home
+                            </button>
+
+                            <div className="bg-white rounded-2xl shadow-xl p-8">
+                                <div className="text-center mb-8">
+                                    <div className="text-5xl mb-4">🔐</div>
+                                    <h2 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h2>
+                                    <p className="text-gray-600">Login to access your AI learning platform</p>
+                                </div>
+
+                                {loginError && (
+                                    <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
+                                        {loginError}
+                                    </div>
+                                )}
+
+                                <div className="space-y-4 mb-6">
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Email Address</label>
+                                        <input
+                                            type="email"
+                                            value={loginEmail}
+                                            onChange={(e) => setLoginEmail(e.target.value)}
+                                            placeholder="your.email@example.com"
+                                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Password</label>
+                                        <input
+                                            type="password"
+                                            value={loginPassword}
+                                            onChange={(e) => setLoginPassword(e.target.value)}
+                                            placeholder="Enter your password"
+                                            onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
+                                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                </div>
+
+                                <button
+                                    onClick={handleLogin}
+                                    className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:shadow-xl transition-all mb-4"
+                                >
+                                    Login
+                                </button>
+
+                                <div className="text-center">
+                                    <p className="text-gray-600 text-sm">
+                                        Don't have an account?{' '}
+                                        <button
+                                            onClick={() => setAppState('payment')}
+                                            className="text-blue-600 font-medium hover:underline"
+                                        >
+                                            Register Now
+                                        </button>
+                                    </p>
+                                </div>
+
+                                <div className="mt-6 pt-6 border-t border-gray-200">
+                                    <p className="text-center text-xs text-gray-500">
+                                        🛡️ Admin? Use your admin credentials to access control panel
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // ADMIN PANEL
+            if (appState === 'admin') {
+                const pendingStudents = students.filter(s => s.status === 'pending');
+                const approvedStudents = students.filter(s => s.status === 'approved');
+                const rejectedStudents = students.filter(s => s.status === 'rejected');
+
+                return (
+                    <div className="min-h-screen bg-gray-50">
+                        <header className="bg-white shadow-sm border-b p-4">
+                            <div className="max-w-7xl mx-auto flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="text-3xl">🛡️</div>
+                                    <div>
+                                        <h1 className="text-2xl font-bold">Admin Dashboard</h1>
+                                        <p className="text-sm text-gray-600">Manage Student Registrations</p>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={handleLogout}
+                                    className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                                >
+                                    <span>Logout</span>
+                                </button>
+                            </div>
+                        </header>
+
+                        <main className="max-w-7xl mx-auto px-4 py-8">
+                            <div className="grid md:grid-cols-3 gap-6 mb-8">
+                                <div className="bg-yellow-50 border-2 border-yellow-200 rounded-xl p-6">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <h3 className="text-lg font-bold">Pending</h3>
+                                        <div className="text-2xl">⏳</div>
+                                    </div>
+                                    <p className="text-3xl font-bold text-yellow-600">{pendingStudents.length}</p>
+                                </div>
+                                <div className="bg-green-50 border-2 border-green-200 rounded-xl p-6">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <h3 className="text-lg font-bold">Approved</h3>
+                                        <div className="text-2xl">✅</div>
+                                    </div>
+                                    <p className="text-3xl font-bold text-green-600">{approvedStudents.length}</p>
+                                </div>
+                                <div className="bg-red-50 border-2 border-red-200 rounded-xl p-6">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <h3 className="text-lg font-bold">Rejected</h3>
+                                        <div className="text-2xl">❌</div>
+                                    </div>
+                                    <p className="text-3xl font-bold text-red-600">{rejectedStudents.length}</p>
+                                </div>
+                            </div>
+
+                            <div className="mb-8">
+                                <h2 className="text-2xl font-bold mb-4">Pending Approvals ({pendingStudents.length})</h2>
+                                {pendingStudents.length === 0 ? (
+                                    <div className="bg-white rounded-xl p-8 text-center text-gray-500">
+                                        No pending approvals
+                                    </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        {pendingStudents.map(student => (
+                                            <div key={student.id} className="bg-white rounded-xl shadow-md p-6 border-2 border-yellow-200">
+                                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                                    <div className="flex-1">
+                                                        <h3 className="text-lg font-bold mb-2">{student.name}</h3>
+                                                        <div className="space-y-1 text-sm text-gray-600">
+                                                            <p>📧 {student.email}</p>
+                                                            <p>📱 {student.phone}</p>
+                                                            <p>💳 TX: {student.transactionId}</p>
+                                                            <p className="text-xs text-gray-500">Registered: {new Date(student.createdAt).toLocaleString()}</p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex gap-2">
+                                                        <button
+                                                            onClick={() => handleApprove(student.id)}
+                                                            className="bg-green-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-700 transition-colors"
+                                                        >
+                                                            ✓ Approve
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleReject(student.id)}
+                                                            className="bg-red-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-red-700 transition-colors"
+                                                        >
+                                                            ✗ Reject
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div>
+                                <h2 className="text-2xl font-bold mb-4">Approved Students ({approvedStudents.length})</h2>
+                                {approvedStudents.length === 0 ? (
+                                    <div className="bg-white rounded-xl p-8 text-center text-gray-500">
+                                        No approved students yet
+                                    </div>
+                                ) : (
+                                    <div className="grid md:grid-cols-2 gap-4">
+                                        {approvedStudents.map(student => (
+                                            <div key={student.id} className="bg-white rounded-xl shadow-md p-6 border-2 border-green-200">
+                                                <div className="flex items-start justify-between mb-3">
+                                                    <h3 className="text-lg font-bold">{student.name}</h3>
+                                                    <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium">
+                                                        Active
+                                                    </span>
+                                                </div>
+                                                <div className="space-y-1 text-sm text-gray-600">
+                                                    <p>📧 {student.email}</p>
+                                                    <p>📱 {student.phone}</p>
+                                                    <p className="text-xs text-gray-500 mt-2">Expires: {student.subscriptionEnd}</p>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </main>
+                    </div>
+                );
+            }
+
+            // MAIN APP (Student Dashboard)
+            if (appState === 'app') {
+                return (
+                    <div className="min-h-screen bg-gray-50">
+                        <header className="bg-white shadow-sm border-b p-4">
+                            <div className="max-w-7xl mx-auto flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="text-3xl">🎓</div>
+                                    <div>
+                                        <h1 className="text-2xl font-bold">NUML AI Learning</h1>
+                                        <p className="text-sm text-gray-600">Welcome, {currentStudent?.name}!</p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
+                                    {currentView !== 'semesters' && (
+                                        <button onClick={handleBack} className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg">
+                                            ← Back
+                                        </button>
+                                    )}
+                                    <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg">
+                                        Logout
+                                    </button>
+                                </div>
+                            </div>
+                        </header>
+
+                        <main className="max-w-7xl mx-auto px-4 py-8">
+                            {currentView === 'semesters' && (
+                                <div>
+                                    <div className="text-center mb-8">
+                                        <h2 className="text-3xl font-bold mb-2">Choose Your Semester</h2>
+                                        <p className="text-gray-600">9 Semesters • 53 Courses • Expert AI Instructors</p>
+                                    </div>
+                                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {semesters.map((semester) => (
+                                            <button
+                                                key={semester.id}
+                                                onClick={() => handleSemesterClick(semester)}
+                                                className="bg-white p-6 rounded-xl shadow-md hover:shadow-xl transition-all border-2 hover:border-blue-500"
+                                            >
+                                                <div className="text-4xl mb-4">📚</div>
+                                                <h3 className="text-xl font-bold mb-2">{semester.name}</h3>
+                                                <p className="text-gray-600">{semester.courses.length} Courses</p>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {currentView === 'courses' && selectedSemester && (
+                                <div>
+                                    <h2 className="text-3xl font-bold mb-6">{selectedSemester.name}</h2>
+                                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {selectedSemester.courses.map((course) => (
+                                            <button
+                                                key={course.id}
+                                                onClick={() => handleCourseClick(course)}
+                                                className="bg-white p-6 rounded-xl shadow-md hover:shadow-xl transition-all text-left border-2 hover:border-blue-500"
+                                            >
+                                                <div className={`${course.color} w-12 h-12 rounded-lg flex items-center justify-center mb-4 text-2xl`}>
+                                                    ✨
+                                                </div>
+                                                <h3 className="text-lg font-bold mb-2">{course.name}</h3>
+                                                <p className="text-sm text-gray-600 mb-3">{course.instructor}</p>
+                                                <div className="flex items-center gap-2 text-blue-600 text-sm font-medium">
+                                                    💬 Chat with AI Instructor
+                                                </div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {currentView === 'chat' && selectedCourse && (
+                                <div className="max-w-4xl mx-auto">
+                                    <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+                                        <div className={`${selectedCourse.color} p-6 text-white`}>
+                                            <h3 className="text-2xl font-bold mb-1">{selectedCourse.name}</h3>
+                                            <p className="text-white/90">{selectedCourse.instructor}</p>
+                                            <p className="text-white/80 text-sm mt-2">AI Instructor • 24/7 Available</p>
+                                        </div>
+
+                                        <div className="h-96 overflow-y-auto p-6 bg-gray-50">
+                                            {messages.map((message, index) => (
+                                                <div
+                                                    key={index}
+                                                    className={`mb-4 flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                                                >
+                                                    <div
+                                                        className={`max-w-[80%] p-4 rounded-lg ${
+                                                            message.role === 'user'
+                                                                ? 'bg-blue-600 text-white'
+                                                                : 'bg-white shadow-md'
+                                                        }`}
+                                                    >
+                                                        {message.hasFile && (
+                                                            <div className={`text-xs mb-2 flex items-center gap-1 ${message.role === 'user' ? 'text-white/80' : 'text-gray-500'}`}>
+                                                                📎 Attached: {message.fileName}
+                                                            </div>
+                                                        )}
+                                                        <p className="whitespace-pre-wrap">{message.content}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            {isLoading && (
+                                                <div className="flex justify-start mb-4">
+                                                    <div className="bg-white p-4 rounded-lg shadow-md">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce"></div>
+                                                            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                                                            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div className="p-4 border-t bg-white">
+                                            {uploadedFilePreview && (
+                                                <div className="mb-3 p-3 bg-blue-50 rounded-lg flex items-center justify-between">
+                                                    <div className="flex items-center gap-2">
+                                                        {uploadedFile.type === 'application/pdf' ? (
+                                                            <div className="bg-red-100 p-2 rounded text-xl">📄</div>
+                                                        ) : (
+                                                            <img src={uploadedFilePreview} alt="Preview" className="h-12 w-12 object-cover rounded" />
+                                                        )}
+                                                        <div>
+                                                            <p className="text-sm font-medium">{uploadedFile.name}</p>
+                                                            <p className="text-xs text-gray-500">{uploadedFile.type === 'application/pdf' ? 'PDF' : 'Image'}</p>
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        onClick={removeUploadedFile}
+                                                        className="text-red-600 hover:text-red-700 text-xl"
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </div>
+                                            )}
+                                            <div className="flex gap-2">
+                                                <input
+                                                    type="file"
+                                                    accept="image/*,application/pdf"
+                                                    onChange={handleFileUploadInChat}
+                                                    className="hidden"
+                                                    id="chatFileUpload"
+                                                    disabled={isLoading}
+                                                />
+                                                <label
+                                                    htmlFor="chatFileUpload"
+                                                    className={`bg-gray-100 text-gray-700 px-4 py-3 rounded-lg hover:bg-gray-200 cursor-pointer flex items-center text-xl ${isLoading ? 'opacity-50' : ''}`}
+                                                >
+                                                    📎
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={inputMessage}
+                                                    onChange={(e) => setInputMessage(e.target.value)}
+                                                    onKeyPress={handleKeyPress}
+                                                    placeholder="Ask your instructor anything..."
+                                                    className="flex-1 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                    disabled={isLoading}
+                                                />
+                                                <button
+                                                    onClick={handleSendMessage}
+                                                    disabled={isLoading || (!inputMessage.trim() && !uploadedFile)}
+                                                    className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 text-xl"
+                                                >
+                                                    ➤
+                                                </button>
+                                            </div>
+                                            <p className="text-xs text-gray-500 mt-2">💡 Upload images or PDFs for help with specific content</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </main>
+                    </div>
+                );
+            }
+
+            return null;
+        };
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
